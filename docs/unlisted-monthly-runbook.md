@@ -59,8 +59,11 @@ it and aborted). The PDF reader now:
 
 OCR still garbles some names on this PDF (`foam Carbon Products` for Assam
 Carbon). Those arrive as "Created" rows — check them against existing
-companies (the stored price usually matches exactly) before writing. Prefer
-the `.xlsx` whenever the partner sends it.
+companies (the stored price usually matches exactly) before writing. When
+most of the Created list is garbled existing companies, run with
+`--update-only`: matched companies are updated, nothing is created, and the
+unmatched rows are listed under *Skipped* (they keep their previous price until
+entered by hand). Prefer the `.xlsx` whenever the partner sends it.
 
 `--allow-drift` is for a list that genuinely grew. It is **not** for pushing a
 bad parse through. If the names in the dry-run look wrong, the parse is wrong.
