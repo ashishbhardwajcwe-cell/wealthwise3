@@ -172,6 +172,144 @@
       "strategyName": "Fortuna Three: Mutual Fund Focused Growth Strategy",
       "sanityId": "pmsStrategy-fortuna-asset-managers-llp-fortuna-three-multi-asset-growth-strategy",
       "note": "APMI renamed this strategy after the 12 Nov 2026 fetch; October figures identical to the old name. Existing document."
+    },
+    {
+      "manager": "Shriram Financial Services Pvt. Ltd.",
+      "strategyName": "WEALTH OPTIMISER ( AGGRESSIVE SCHEME)1",
+      "sanityId": "pmsStrategy-way2wealth-brokers-private-limited-wealth-optimiser-aggressive-scheme-1",
+      "note": "Manager renamed from Way2Wealth Brokers Private Limited (Nov 2026); strategy name unchanged. Evidence: Nov 3M 8.47 = Sep/Oct/Nov 1M compounded 8.47; AUM Oct 0.5 Cr -> Nov 0.58 Cr (Nov 1M 16.82); SI -1.28 -> -0.28. Existing document kept."
+    },
+    {
+      "manager": "Shriram Financial Services Pvt. Ltd.",
+      "strategyName": "WEALTH SPIRAL ( DYNAMIC SCHEME) 2",
+      "sanityId": "pmsStrategy-way2wealth-brokers-private-limited-wealth-spiral-dynamic-scheme-2",
+      "note": "Manager renamed from Way2Wealth Brokers Private Limited (Nov 2026); strategy name unchanged. Evidence: Nov 3M -2.74 = Sep/Oct/Nov 1M compounded -2.74; AUM Oct 0.09 Cr -> Nov 0.11 Cr (Nov 1M 14.74); SI 2.46 -> 3.32. Existing document kept."
+    },
+    {
+      "manager": "Scripbox Wealth Managers Private Limited",
+      "strategyName": "Sensex Plus Portfolio",
+      "sanityId": "pmsStrategy-wealth-managers-india-pvt-ltd-sensex-plus-portfolio",
+      "note": "Manager renamed from Wealth Managers (India) Pvt. Ltd. (Nov 2026); strategy name unchanged. Evidence: Nov 3M 8.33 = Sep/Oct/Nov 1M compounded 8.34; AUM Oct 15.27 Cr -> Nov 16.29 Cr (Nov 1M 14.21); SI 0.03 -> 4.77. Existing document kept."
+    },
+    {
+      "manager": "Scripbox Wealth Managers Private Limited",
+      "strategyName": "Smart Beta Portfolio",
+      "sanityId": "pmsStrategy-wealth-managers-india-pvt-ltd-smart-beta-portfolio",
+      "note": "Manager renamed from Wealth Managers (India) Pvt. Ltd. (Nov 2026); strategy name unchanged. Evidence: Nov 3M 3.75 = Sep/Oct/Nov 1M compounded 3.75; AUM Oct 4.25 Cr -> Nov 4.74 Cr (Nov 1M 11.62); SI 1 -> 4.94. Existing document kept."
+    },
+    {
+      "manager": "Scripbox Wealth Managers Private Limited",
+      "strategyName": "Focused Leadership Portfolio",
+      "sanityId": "pmsStrategy-wealth-managers-india-pvt-ltd-focused-leadership-portfolio",
+      "note": "Manager renamed from Wealth Managers (India) Pvt. Ltd. (Nov 2026); strategy name unchanged. Evidence: Nov 3M 3.39 = Sep/Oct/Nov 1M compounded 3.39; AUM Oct 132.45 Cr -> Nov 147.24 Cr (Nov 1M 11.02); SI 12.56 -> 13.52. Existing document kept."
+    },
+    {
+      "manager": "Shriram Financial Services Pvt. Ltd.",
+      "strategyName": "WEALTH FOCUS AXIS",
+      "sanityId": "pmsStrategy-way2wealth-brokers-private-limited-wealth-focus-axis",
+      "note": "Manager renamed from Way2Wealth Brokers Private Limited (Nov 2026); strategy name unchanged. Evidence: Nov 3M 4.31 = Sep/Oct/Nov 1M compounded 4.30; AUM Oct 5.99 Cr -> Nov 5.06 Cr (Nov 1M 10.81); SI 9.69 -> 11.15. Existing document kept."
+    },
+    {
+      "manager": "Shriram Financial Services Pvt. Ltd.",
+      "strategyName": "WEALTH OPTIMISER AGGRESIVE GROWTH AXIS",
+      "sanityId": "pmsStrategy-way2wealth-brokers-private-limited-wealth-optimiser-aggresive-growth-axis",
+      "note": "Manager renamed from Way2Wealth Brokers Private Limited (Nov 2026); strategy name unchanged. Evidence: Nov 3M 4.81 = Sep/Oct/Nov 1M compounded 4.81; AUM Oct 0.64 Cr -> Nov 0.70 Cr (Nov 1M 10.65); SI 12 -> 12.33. Existing document kept."
+    },
+    {
+      "manager": "Scripbox Wealth Managers Private Limited",
+      "strategyName": "Select Large Cap Portfolio",
+      "sanityId": "pmsStrategy-wealth-managers-india-pvt-ltd-select-large-cap-portfolio",
+      "note": "Manager renamed from Wealth Managers (India) Pvt. Ltd. (Nov 2026); strategy name unchanged. Evidence: Nov 3M 0.40 = Sep/Oct/Nov 1M compounded 0.40; AUM Oct 25.02 Cr -> Nov 27.54 Cr (Nov 1M 10.07); SI 7.87 -> 11.40. Existing document kept."
+    },
+    {
+      "manager": "Scripbox Wealth Managers Private Limited",
+      "strategyName": "Select Direct Growth Portfolio",
+      "sanityId": "pmsStrategy-wealth-managers-india-pvt-ltd-select-direct-growth-portfolio",
+      "note": "Manager renamed from Wealth Managers (India) Pvt. Ltd. (Nov 2026); strategy name unchanged. Evidence: Nov 3M 1.92 = Sep/Oct/Nov 1M compounded 1.90; AUM Oct 136.87 Cr -> Nov 149.30 Cr (Nov 1M 8.46); SI 16.1 -> 17.27. Existing document kept."
+    },
+    {
+      "manager": "Scripbox Wealth Managers Private Limited",
+      "strategyName": "Optimiser Mid & small Cap",
+      "sanityId": "pmsStrategy-wealth-managers-india-pvt-ltd-optimiser-mid-small-cap",
+      "note": "Manager renamed from Wealth Managers (India) Pvt. Ltd. (Nov 2026); strategy name unchanged. Evidence: Nov 3M -0.07 = Sep/Oct/Nov 1M compounded -0.06; AUM Oct 20.66 Cr -> Nov 24.48 Cr (Nov 1M 8.41); SI 19.15 -> 20.78. Existing document kept."
+    },
+    {
+      "manager": "Scripbox Wealth Managers Private Limited",
+      "strategyName": "Optimiser Portfolio",
+      "sanityId": "pmsStrategy-wealth-managers-india-pvt-ltd-optimiser-portfolio",
+      "note": "Manager renamed from Wealth Managers (India) Pvt. Ltd. (Nov 2026); strategy name unchanged. Evidence: Nov 3M -2.70 = Sep/Oct/Nov 1M compounded -2.71; AUM Oct 214.14 Cr -> Nov 233.18 Cr (Nov 1M 8.11); SI 21.84 -> 21.99. Existing document kept."
+    },
+    {
+      "manager": "Shriram Financial Services Pvt. Ltd.",
+      "strategyName": "WEALTH WEAVER GROWTH PORTFOLIO AXIS",
+      "sanityId": "pmsStrategy-way2wealth-brokers-private-limited-wealth-weaver-growth-portfolio-axis",
+      "note": "Manager renamed from Way2Wealth Brokers Private Limited (Nov 2026); strategy name unchanged. Evidence: Nov 3M -0.51 = Sep/Oct/Nov 1M compounded -0.51; AUM Oct 0.84 Cr -> Nov 0.91 Cr (Nov 1M 7.32); SI 4.81 -> 5.26. Existing document kept."
+    },
+    {
+      "manager": "Scripbox Wealth Managers Private Limited",
+      "strategyName": "Optimiser Small Cap",
+      "sanityId": "pmsStrategy-wealth-managers-india-pvt-ltd-optimiser-small-cap",
+      "note": "Manager renamed from Wealth Managers (India) Pvt. Ltd. (Nov 2026); strategy name unchanged. Evidence: Nov 3M -2.00 = Sep/Oct/Nov 1M compounded -2.00; AUM Oct 3.23 Cr -> Nov 3.38 Cr (Nov 1M 4.49); SI 23.85 -> 24.50. Existing document kept."
+    },
+    {
+      "manager": "Scripbox Wealth Managers Private Limited",
+      "strategyName": "Select Direct Asset Allocation Portfolio",
+      "sanityId": "pmsStrategy-wealth-managers-india-pvt-ltd-select-direct-asset-allocation-portfolio",
+      "note": "Manager renamed from Wealth Managers (India) Pvt. Ltd. (Nov 2026); strategy name unchanged. Evidence: Nov 3M 1.37 = Sep/Oct/Nov 1M compounded 1.38; AUM Oct 203.57 Cr -> Nov 236.79 Cr (Nov 1M 3.94); SI 9.18 -> 9.59. Existing document kept."
+    },
+    {
+      "manager": "Shriram Financial Services Pvt. Ltd.",
+      "strategyName": "WEALTH FLEXI FUND",
+      "sanityId": "pmsStrategy-way2wealth-brokers-private-limited-wealth-flexi-fund",
+      "note": "Manager renamed from Way2Wealth Brokers Private Limited (Nov 2026); strategy name unchanged. Evidence: AUM Oct 3.85 Cr -> Nov 3.85 Cr; 1Y 7.08 -> 6.87; 3Y 9.29 -> 8.58; SI 8.63 -> 8.61 (3M chain unusable: Sep 2026 row was corrupt, 3M -99.44). Existing document kept."
+    },
+    {
+      "manager": "Scripbox Wealth Managers Private Limited",
+      "strategyName": "Real Assets Portfolio",
+      "sanityId": "pmsStrategy-wealth-managers-india-pvt-ltd-real-assets-portfolio",
+      "note": "Manager renamed from Wealth Managers (India) Pvt. Ltd. (Nov 2026); strategy name unchanged. Evidence: Nov 3M -5.80 = Sep/Oct/Nov 1M compounded -5.80; AUM Oct 1.95 Cr -> Nov 1.94 Cr (Nov 1M -0.55); SI 18.67 -> 17.87. Existing document kept."
+    },
+    {
+      "manager": "Shriram Financial Services Pvt. Ltd.",
+      "strategyName": "NON DISCRETIONARY PMS AXIS",
+      "sanityId": "pmsStrategy-way2wealth-brokers-private-limited-non-discretionary-pms-axis",
+      "note": "Manager renamed from Way2Wealth Brokers Private Limited (Nov 2026); strategy name unchanged. Evidence: Nov 3M 3.40 = Sep/Oct/Nov 1M compounded 3.40; AUM Oct 0.7 Cr -> Nov 0.77 Cr (Nov 1M 9.22); SI 4.02 -> 4.94. Existing document kept."
+    },
+    {
+      "manager": "Scripbox Wealth Managers Private Limited",
+      "strategyName": "Non Discretionary PMS",
+      "sanityId": "pmsStrategy-wealth-managers-india-pvt-ltd-non-discretionary-pms",
+      "note": "Manager renamed from Wealth Managers (India) Pvt. Ltd. (Nov 2026); strategy name unchanged. Evidence: Nov 3M 0.51 = Sep/Oct/Nov 1M compounded 0.51; AUM Oct 164.19 Cr -> Nov 172.19 Cr (Nov 1M 5.04); SI 7.68 -> 11.02. Existing document kept."
+    },
+    {
+      "manager": "MIV Investment Services Private Limited",
+      "strategyName": "Prodigy Growth Strategy",
+      "sanityId": "pmsStrategy-miv-investment-services-private-limited-reverse-research",
+      "note": "APMI renamed Reverse Research to Prodigy Growth Strategy (Nov 2026); only MIV strategy. Evidence: Nov 3M 1.73 = Sep/Oct/Nov 1M compounded 1.73; AUM Oct 2281.98 Cr -> Nov 2426.20 Cr (Nov 1M 5.83); SI 22.83 -> 23.16. Existing document kept."
+    },
+    {
+      "manager": "Trustline Holdings Pvt Ltd",
+      "strategyName": "Intrinsic Value Fund",
+      "sanityId": "pmsStrategy-trustline-holdings-pvt-ltd-intrinsic-series",
+      "note": "APMI renamed Intrinsic Series to Intrinsic Value Fund (Nov 2026). Evidence: Nov 3M -9.14 = Sep/Oct/Nov 1M compounded -9.14; AUM Oct 828.5 Cr -> Nov 862.31 Cr (Nov 1M 3.73); SI 15.83 -> 15.97. Existing document kept."
+    },
+    {
+      "manager": "Trustline Holdings Pvt Ltd",
+      "strategyName": "Intrinsic Floater Fund",
+      "sanityId": "pmsStrategy-trustline-holdings-pvt-ltd-floater",
+      "note": "APMI renamed Floater to Intrinsic Floater Fund (Nov 2026). Evidence: Nov 3M 1.77 = Sep/Oct/Nov 1M compounded 1.78; AUM Oct 18.16 Cr -> Nov 18.98 Cr (Nov 1M 4.53); SI 10.19 -> 10.46. Existing document kept."
+    },
+    {
+      "manager": "HDFC Asset Management Company Limited",
+      "strategyName": "Bespoke Accounts",
+      "sanityId": "pmsStrategy-hdfc-asset-management-company-limited-bespoke-accounts",
+      "note": "Existing document. Nov 2026 APMI split Bespoke Accounts into a discretionary row (this one) and a new \"- ND\" row. This row keeps the track record (1Y 1.65, 3Y 8.61, SI 9.33 -> 10.01); combined AUM 113.59 + 166.65 = 280.24 Cr vs Oct 267.75 Cr."
+    },
+    {
+      "manager": "HDFC Asset Management Company Limited",
+      "strategyName": "Bespoke Accounts - ND",
+      "sanityId": "pmsStrategy-hdfc-asset-management-company-limited-bespoke-accounts-nd-f9fc8be1",
+      "note": "New in Nov 2026 - new document (newStrategyId). Non-discretionary variant split out of Bespoke Accounts: 1M only, no 3M/1Y, SI 1.57, so under three months old. Must not take the discretionary document."
     }
   ]
 }
