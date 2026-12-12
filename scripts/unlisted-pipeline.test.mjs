@@ -55,7 +55,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { cleanUnlistedName } from "./clean-unlisted-names.mjs";
 import { readUnlistedXlsxBytes, joinLogosToRows } from "./unlisted-xlsx.mjs";
-import { planAttachments, cropFileName, trimUniformWhiteBorder, writeCrops } from "./extract-unlisted-logos.mjs";
+import { planAttachments, cropFileName, trimUniformWhiteBorder, writeCrops, logoCellBounds, dominantColor, isMonogramText } from "./extract-unlisted-logos.mjs";
 import { slugify, normalizeIsoDate } from "./import-shared.mjs";
 import { reconcileOcrReadings } from "./unlisted-ocr.mjs";
 
@@ -2300,6 +2300,31 @@ test("changeSince ignores array order and refuses a zero previous price", () => 
     assert.match(why, /disagree on the lot size \(500 vs 250\)/);
     assert.equal(skipped.filter((s) => /National/.test(s.line)).length, 1, "a row one reading skipped is reported once, never imported");
     assert.ok(skipped.some((s) => /Lonely Row/.test(s.line)) && skipped.some((s) => /Extra/.test(s.line)), "one-sided rows are skipped");
+  });
+
+  test("logo crop: the S.No cell and the table rules are cut away", () => {
+    // 200px strip: S.No cell 0–39, rule at 40–41, logo cell 42–159, rule 160–161, rest blank.
+    const rules = new Set([40, 41, 160, 161]);
+    const [a, b] = logoCellBounds(200, 30, (x) => rules.has(x));
+    assert.deepEqual([a, b], [42, 160], "widest bordered segment is the logo cell");
+    assert.deepEqual(logoCellBounds(120, 30, () => false), [0, 120], "no rules → whole strip, as before");
+  });
+
+  test("logo crop: background is the cell's own colour (white or pale-mint rows)", () => {
+    const px = (n, rgb) => Array.from({ length: n }, () => [...rgb, 255]).flat();
+    const data = Uint8ClampedArray.from([...px(90, [236, 246, 239]), ...px(10, [20, 40, 160])]);
+    const [r, g, b] = dominantColor(data);
+    assert.ok(Math.abs(r - 236) < 1 && Math.abs(g - 246) < 1 && Math.abs(b - 239) < 1);
+  });
+
+  test("logo crop: the partner's initials placeholder is not a logo", () => {
+    assert.equal(isMonogramText(["SD"], "Sagar Defence Engineering Limited"), true);
+    assert.equal(isMonogramText(["6C"], "63sats Cybertech Limited"), true, "digits kept");
+    assert.equal(isMonogramText(["Al"], "Abans Investment Managers Limited"), true, "OCR l for I");
+    assert.equal(isMonogramText(["lA"], "Infobay Ai Limited"), true);
+    assert.equal(isMonogramText(["ADIANCE"], "ADIANCE TECHNOLOGIES"), false, "a wordmark is a logo");
+    assert.equal(isMonogramText(["XY"], "Sagar Defence Engineering Limited"), false, "other letters are not its initials");
+    assert.equal(isMonogramText(["158"], "Sagar Defence Engineering Limited"), false, "a bare number is not a monogram");
   });
 
   test("ocrColumnLayout: no Retail label, or nothing to its right, means no layout", () => {

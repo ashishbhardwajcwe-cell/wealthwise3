@@ -346,6 +346,83 @@ export async function trimUniformWhiteBorder(bytes, mediaPath) {
 export const isPlaceholder = (s) => s.fillFrac >= 0.12 && s.distinctColors <= 12 && s.meanSat <= 16;
 export const isRealLogo = (s) => s.fillFrac >= 0.015 && !isPlaceholder(s);
 
+/**
+ * The logo cell inside a row strip, from the table's vertical rules.
+ *
+ * The Dec 2026 PDF has an S.No column left of the logo cell, both bordered:
+ * "158 │ SD │ Sagar Defence…". The old fixed crop (2.8% of the page → just
+ * before the name) took the serial number and the border with it. A column
+ * whose pixels are ≥85% non-background over the strip's middle 80% is a rule;
+ * the strip is split at the rules and the WIDEST segment is the logo cell (the
+ * S.No cell is narrow). No rules → the whole strip, as before.
+ *
+ * `isInk(x, y)` reports whether a pixel differs from the background. Returns
+ * [left, right) in strip coordinates.
+ */
+export function logoCellBounds(w, h, isInk) {
+  const y0 = Math.floor(h * 0.1), y1 = Math.ceil(h * 0.9);
+  const rule = [];
+  for (let x = 0; x < w; x++) {
+    let ink = 0;
+    for (let y = y0; y < y1; y++) if (isInk(x, y)) ink++;
+    rule.push(ink >= (y1 - y0) * 0.85);
+  }
+  const segs = [];
+  let start = null;
+  for (let x = 0; x <= w; x++) {
+    const open = x < w && !rule[x];
+    if (open && start === null) start = x;
+    if (!open && start !== null) { segs.push([start, x]); start = null; }
+  }
+  if (!segs.length) return [0, w];
+  return segs.reduce((a, b) => (b[1] - b[0] > a[1] - a[0] ? b : a));
+}
+
+/**
+ * Most common colour (quantised to 3 bits/channel) in an RGBA buffer — the
+ * cell's background. The new PDF alternates white and pale-mint rows; ink is
+ * measured against whichever this cell has, not against white.
+ */
+export function dominantColor(data) {
+  const counts = new Map();
+  let best = 0, key = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const k = ((data[i] >> 5) << 6) | ((data[i + 1] >> 5) << 3) | (data[i + 2] >> 5);
+    const c = (counts.get(k) ?? 0) + 1;
+    counts.set(k, c);
+    if (c > best) { best = c; key = k; }
+  }
+  // Average the real pixels of the winning bucket for a precise background.
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if ((((data[i] >> 5) << 6) | ((data[i + 1] >> 5) << 3) | (data[i + 2] >> 5)) !== key) continue;
+    r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
+  }
+  return n ? [r / n, g / n, b / n] : [255, 255, 255];
+}
+
+/**
+ * The partner's monogram placeholder, as text: the row's OCR reads "SD" for
+ * Sagar Defence, "YD" for YOGI DIGI, "VN" for Vivriti Next — the initials of
+ * the name's first words, drawn in gray where a logo would be. `cellWords` are
+ * the OCR words inside the logo cell (or the OCR'd text of the crop). True
+ * when they are nothing but 1–3 characters, at least one a letter, spelling
+ * the leading initials of `name` ("6C" for 63Sats Cybertech).
+ */
+export function isMonogramText(cellWords, name) {
+  // OCR reads the monogram's capital I as l, 1 or |, and O as 0 — fold those.
+  const fold = (s) => s.toLowerCase().replace(/[l1|]/g, "i").replace(/0/g, "o");
+  const text = cellWords.map((w) => String(w.text ?? w)).join("").replace(/[^a-z0-9|]/gi, "");
+  if (!text || text.length > 3 || !/[a-z]/i.test(text)) return false;
+  const initials = String(name ?? "")
+    .replace(/[^a-z0-9 ]/gi, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((t) => t[0])
+    .join("");
+  return fold(initials).startsWith(fold(text));
+}
+
 // ═══════════════════════════════ RUN ═══════════════════════════════
 // Only when invoked directly — importing this module must read no file, load
 // no native dependency and touch no Sanity.
@@ -537,7 +614,12 @@ try {
           const words = line.words.map((w) => ({ text: w.text, x0: w.bbox.x0, x1: w.bbox.x1, symbols: [] }));
           const parsed = classifyOcrLine(words, width, layouts[n]);
           if (!parsed || parsed.error || parsed.nameStartX == null) continue;
-          rows.push({ name: parsed.name, nameStartX: parsed.nameStartX, y0: line.bbox.y0, y1: line.bbox.y1 });
+          // Lettered words left of the name sit in the logo cell; when they are
+          // just the company's initials, the cell holds the partner's monogram
+          // placeholder, not a logo.
+          const cellWords = words.filter((w) => w.x1 <= parsed.nameStartX && /[a-z]/i.test(w.text));
+          const monogram = isMonogramText(cellWords, parsed.name);
+          rows.push({ name: parsed.name, nameStartX: parsed.nameStartX, y0: line.bbox.y0, y1: line.bbox.y1, monogram });
           allNameStartX.push(parsed.nameStartX);
         }
     rows.sort((a, b) => (a.y0 + a.y1) - (b.y0 + b.y1));
@@ -568,14 +650,29 @@ function cropLogo(ctx, width, pitch, row) {
   const w = xR - xL;
   if (w < 12 || h < 12 || y < 0 || y + h > ctx.canvas.height) return null;
 
+  if (row.monogram) return { png: null, monogram: true };
   const raw = ctx.getImageData(xL, y, w, h);
+  // Ink = differs from this cell's own background (white or pale-mint rows).
+  const [bgR, bgG, bgB] = dominantColor(raw.data);
+  const inkAt = (i) => Math.max(Math.abs(raw.data[i] - bgR), Math.abs(raw.data[i + 1] - bgG), Math.abs(raw.data[i + 2] - bgB)) > 17;
+  // Only the logo cell: split at the table's vertical rules, skip the S.No cell.
+  const [c0, c1] = logoCellBounds(w, h, (px, py) => inkAt((py * w + px) * 4));
+  const cx0 = Math.min(c0 + 2, c1), cx1 = Math.max(c1 - 2, cx0);
+  // Horizontal table rules: a row of the cell that is ≥85% ink is a border.
+  const ruleRow = [];
+  for (let py = 0; py < h; py++) {
+    let ink = 0;
+    for (let px = cx0; px < cx1; px++) if (inkAt((py * w + px) * 4)) ink++;
+    ruleRow.push(cx1 > cx0 && ink >= (cx1 - cx0) * 0.85);
+  }
   let minX = w, minY = h, maxX = 0, maxY = 0, dark = 0, satSum = 0, n = 0;
   const colors = new Set();
-  for (let py = 0; py < h; py++) for (let px = 0; px < w; px++) {
+  for (let py = 0; py < h; py++) for (let px = cx0; px < cx1; px++) {
+    if (ruleRow[py]) continue;
     const i = (py * w + px) * 4;
     const R = raw.data[i], G = raw.data[i + 1], B = raw.data[i + 2];
     const mx = Math.max(R, G, B), mn = Math.min(R, G, B); n++;
-    if (mn <= 238) {
+    if (inkAt(i)) {
       dark++; satSum += mx - mn;
       if (px < minX) minX = px; if (px > maxX) maxX = px;
       if (py < minY) minY = py; if (py > maxY) maxY = py;
@@ -586,10 +683,11 @@ function cropLogo(ctx, width, pitch, row) {
   const score = { distinctColors: colors.size, meanSat: satSum / dark, fillFrac: dark / n };
   if (!isRealLogo(score)) return { png: null, score };
 
-  // Re-crop tight to the logo with a small white margin, on a white tile.
+  // Re-crop tight to the logo with a small margin, kept inside the logo cell.
   const pad = Math.round(h * 0.08);
-  const bx = xL + Math.max(0, minX - pad), by = y + Math.max(0, minY - pad);
-  const bw = Math.min(w - Math.max(0, minX - pad), maxX - minX + 1 + pad * 2);
+  const left = Math.max(cx0, minX - pad), right = Math.min(cx1, maxX + 1 + pad);
+  const bx = xL + left, by = y + Math.max(0, minY - pad);
+  const bw = right - left;
   const bh = Math.min(h - Math.max(0, minY - pad), maxY - minY + 1 + pad * 2);
   const out = createCanvas(bw, bh);
   const octx = out.getContext("2d");
@@ -598,18 +696,30 @@ function cropLogo(ctx, width, pitch, row) {
   return { png: out.toBuffer("image/png"), score };
 }
 
-// One crop per detected row (real logos only).
+// One crop per detected row (real logos only). Each candidate is OCR'd on its
+// own: the partner's monogram placeholder is gray initials ("6C", "PL") that
+// the pixel score can't tell from a plain gray wordmark, but OCR can.
 const crops = []; // { name, bytes, contentType, extension }
-for (const pg of pages) {
-  const img = await loadImage(pg.buf);
-  const ctx = createCanvas(pg.width, pg.height).getContext("2d");
-  ctx.drawImage(img, 0, 0);
-  for (const row of pg.rows) {
-    const res = cropLogo(ctx, pg.width, pg.pitch, row);
-    if (res?.png) crops.push({ name: row.name, bytes: res.png, contentType: "image/png", extension: "png" });
+const cropWorker = await createWorker("eng", OEM.LSTM_ONLY, { langPath: langDir, gzip: true, cacheMethod: "none" });
+try {
+  for (const pg of pages) {
+    const img = await loadImage(pg.buf);
+    const ctx = createCanvas(pg.width, pg.height).getContext("2d");
+    ctx.drawImage(img, 0, 0);
+    for (const row of pg.rows) {
+      const res = cropLogo(ctx, pg.width, pg.pitch, row);
+      if (!res?.png) continue;
+      const { data } = await cropWorker.recognize(res.png);
+      if (isMonogramText([String(data.text ?? "").trim()], row.name)) { row.monogram = true; continue; }
+      crops.push({ name: row.name, bytes: res.png, contentType: "image/png", extension: "png" });
+    }
   }
+} finally {
+  await cropWorker.terminate();
 }
-console.log(`\n${crops.length} real logos cropped from ${allNameStartX.length} rows (placeholders and blanks skipped).`);
+let monograms = 0;
+for (const pg of pages) monograms += pg.rows.filter((r) => r.monogram).length;
+console.log(`\n${crops.length} real logos cropped from ${allNameStartX.length} rows (placeholders and blanks skipped; ${monograms} monogram placeholders).`);
 
 // ---------- dry-run: write crops locally, no Sanity ----------
 if (args.dryRun || !env) {
@@ -617,6 +727,13 @@ if (args.dryRun || !env) {
   mkdirSync(outDir, { recursive: true });
   crops.forEach((c, i) => writeFileSync(join(outDir, `${String(i + 1).padStart(3, "0")}-${slugify(c.name)}.png`), c.bytes));
   console.log(`\n--dry-run: wrote ${crops.length} crops to ${outDir}/ for review. No Sanity writes.`);
+  if (env) {
+    // What a real run would attach — read-only.
+    const existingNow = await sanityQuery(env, EXISTING_QUERY);
+    const { planned } = planAttachments(crops, existingNow, { force: args.force, declared: loadDeclared() });
+    console.log(`\nA real run would attach ${planned.length} logo(s)${args.force ? " (incl. replacements, --force)" : " (documents without one only)"}:`);
+    for (const p of planned) console.log(`  • ${p.doc.company}  (crop of "${p.crop.name}")`);
+  }
   if (!env && !args.dryRun) console.log("(no Sanity env found — nothing could be uploaded anyway)");
   console.log("Re-run without --dry-run (with Sanity env) to upload and attach them.");
   process.exit(0);
