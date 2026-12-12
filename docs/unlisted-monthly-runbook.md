@@ -40,6 +40,31 @@ Four guards now stand between a bad parse and the dataset:
 | Row-count band | row count outside 60–150% of last import | `--allow-drift` |
 | Creation ceiling | run would create >20% new companies | `--allow-drift` |
 
+**Dec 2026 — the PDF's columns moved.** The partner's PDF now reads
+`S.No · Share Name · Retail Price · Dealer Price · Depository Applicable ·
+Minimum Lot Size`: the DEALER column sits in front of the depository. The OCR
+reader used to take "the last number before the depository" as the retail
+price, which on this layout is the dealer figure (the fused-name guard caught
+it and aborted). The PDF reader now:
+
+- **reads each page's column header** ("Retail Price", "Dealer Price", …) and
+  takes the price only from under "Retail Price", the name only from under
+  "Share Name", the lot only from under "Minimum Lot Size". The dealer column
+  is in no band and is never read. No readable header on any page → abort.
+- **reads every page twice** (3× and 2× render) and imports a row only when
+  both readings agree on its retail price and lot size. A disagreement
+  (`₹115 vs ₹15`) is listed under *Skipped* for manual entry, never guessed.
+- **detects whether prices carry a ₹ glyph** and keeps a real leading `3`
+  when they don't (the old rule turned ₹3,450 into ₹450).
+
+OCR still garbles some names on this PDF (`foam Carbon Products` for Assam
+Carbon). Those arrive as "Created" rows — check them against existing
+companies (the stored price usually matches exactly) before writing. When
+most of the Created list is garbled existing companies, run with
+`--update-only`: matched companies are updated, nothing is created, and the
+unmatched rows are listed under *Skipped* (they keep their previous price until
+entered by hand). Prefer the `.xlsx` whenever the partner sends it.
+
 `--allow-drift` is for a list that genuinely grew. It is **not** for pushing a
 bad parse through. If the names in the dry-run look wrong, the parse is wrong.
 

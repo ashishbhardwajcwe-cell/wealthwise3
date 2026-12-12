@@ -119,13 +119,14 @@ import { readUnlistedXlsx } from "./unlisted-xlsx.mjs";
 import { loadUnlistedAliases, unresolvedAliasTargets, ALIASES_DISPLAY_PATH } from "./unlisted-aliases.mjs";
 
 // ---------- args ----------
-const args = { partner: "uz", dryRun: false, seedEditorial: false, publish: false, allowDrift: false, adoptNames: false };
+const args = { partner: "uz", dryRun: false, seedEditorial: false, publish: false, allowDrift: false, adoptNames: false, updateOnly: false };
 for (const a of process.argv.slice(2)) {
   if (a === "--dry-run") args.dryRun = true;
   else if (a === "--seed-editorial") args.seedEditorial = true;
   else if (a === "--publish") args.publish = true;
   else if (a === "--allow-drift") args.allowDrift = true;
   else if (a === "--adopt-names") args.adoptNames = true;
+  else if (a === "--update-only") args.updateOnly = true;
   else if (a.startsWith("--partner=")) args.partner = a.slice(10).trim();
   else if (a.startsWith("--date=")) args.date = a.slice(7).trim();
   else if (a === "--help" || a === "-h") { console.log("See the header of scripts/import-unlisted-prices.mjs for usage."); process.exit(0); }
@@ -148,7 +149,10 @@ if (!args.seedEditorial && !args.file) {
     "                 For a genuinely reshaped list or a first import — never to push a bad parse through.\n" +
     "  --adopt-names  replace a stored company name with the list's when OURS is the damaged one\n" +
     "                 (OCR-truncated, stray leading characters, l/I/1 confusion). Never moves a slug.\n" +
-    "                 Dry-run first and read the \"old -> new\" list.");
+    "                 Dry-run first and read the \"old -> new\" list.\n" +
+    "  --update-only  update companies already in the dataset; create none. A row that matches no\n" +
+    "                 company is listed under Skipped instead (for an OCR'd PDF whose garbled names\n" +
+    "                 would otherwise arrive as duplicate \"new\" companies). Those keep their old price.");
   process.exit(1);
 }
 
@@ -304,7 +308,8 @@ if (isPdf) {
   // The partner's designed export draws all text as vector outlines (zero
   // fonts), so text extraction can also come back empty. Either way we render
   // each page and OCR it — the dealer column is excluded by x-position inside
-  // classifyOcrLine, so it is never read.
+  // classifyOcrLine, using column bands read from each page's header labels
+  // (unlisted-ocr.mjs), so it is never read.
   if (rows.length === 0) {
     if (!textLayerUntrusted) console.log("No text layer found in the PDF — switching to OCR (about 5s per page)…");
     let ocr;
@@ -317,7 +322,7 @@ if (isPdf) {
       // untrustworthy, and the dataset it would write to is publicly readable.
       console.error(
         `\nABORTED — this PDF cannot be read safely. Nothing was written to Sanity.\n\n` +
-        `  OCR is unavailable: ${err.message}\n\n` +
+        `  OCR could not read it: ${err.message}\n\n` +
         (textLayerUntrusted
           ? "  The PDF's text layer WAS readable, but it produced price-fused company names, so it is not a\n" +
             "  usable fallback — importing it would publish the wrong column and duplicate every company.\n\n"
@@ -700,6 +705,11 @@ for (const row of rows) {
       relaxed.get(target.via).push({ name: row.name, company: target.doc.company });
     }
     updated.push({ name: row.name, company: target.doc.company, price: row.price });
+  } else if (args.updateOnly) {
+    // --update-only: never create. row.name is the parsed NAME only (the OCR
+    // reader cuts it at the Retail Price column), so this line is safe to print.
+    skipped.push({ line: row.name, reason: `matches no company — not created (--update-only); its retail price ₹${row.price} needs a hand entry or an alias` });
+    continue;
   } else {
     const company = cleanCompanyName(target.clean ?? splitEllipsis(row.name).clean);
     const _id = `unlistedShare-${slugify(company)}`;
@@ -731,7 +741,7 @@ for (const row of rows) {
 }
 
 // ---------- summary ----------
-console.log(`Price list: ${args.file} · as of ${asOfDate} · partner "${args.partner}"${args.publish ? " · PUBLISH (live immediately)" : ""}`);
+console.log(`Price list: ${args.file} · as of ${asOfDate} · partner "${args.partner}"${args.publish ? " · PUBLISH (live immediately)" : ""}${args.updateOnly ? " · UPDATE-ONLY (no companies created)" : ""}`);
 const createdLabel = args.publish ? "created (live)" : "created (needs review)";
 console.log(`\n${updated.length} updated · ${created.length} ${createdLabel} · ${skipped.length} skipped`);
 // Price-history accounting — its own line so a re-run (all skips) and a real
