@@ -310,6 +310,12 @@
       "strategyName": "Bespoke Accounts - ND",
       "sanityId": "pmsStrategy-hdfc-asset-management-company-limited-bespoke-accounts-nd-f9fc8be1",
       "note": "New in Nov 2026 - new document (newStrategyId). Non-discretionary variant split out of Bespoke Accounts: 1M only, no 3M/1Y, SI 1.57, so under three months old. Must not take the discretionary document."
+    },
+    {
+      "manager": "WEALTH INDIA FINANCIAL SERVICES PRIVATE LIMITED",
+      "strategyName": "Funds India Smart Asset Strategy",
+      "sanityId": "pmsStrategy-wealth-india-financial-services-private-limited-not-applicable",
+      "note": "APMI renamed \"Not applicable\" to Funds India Smart Asset Strategy (Nov 2026); merged by owner decision Dec 2026. Evidence: the only Funds India strategy with history new in Nov, and \"Not applicable\" the only one gone; AUM 337.55 -> 387.21 Cr (Nov 1M 6.73, so ~27 Cr inflow); 1Y 0.35 -> 6.41, SI 1.78 -> 6.88 fit the month. 3M chain misses by 0.07 pp (1.51 compounded vs 1.58 reported), so it was first created separately; the 13 Dec duplicate (...smart-asset-strategy-7bae656f) was deleted. Existing document kept."
     }
   ]
 }
