@@ -54,7 +54,13 @@ const asOnDateRequest = asonIdx !== -1
   : `${year}-${Number(month)}-${lastDayOfMonth(year, month)}`;
 const MN = ["","Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const SOURCE = `APMI monthly report ${MN[Number(month)] || month} ${year}`;
-function mapCategory(name){const s=(name||"").toLowerCase();return (s.includes("debt")||s.includes("hybrid")||s.includes("multi asset")||s.includes("multiasset"))?"Hybrid":"";}
+// No category is ever written from APMI data (CLAUDE.md: "Categories are never
+// inferred from APMI data"). This used to tag every Debt / Hybrid / Multi Asset
+// row "Hybrid" from APMI's asset-class tab, which put debt and multi-asset
+// strategies on the Hybrid category page and fed the brief's "category
+// leaders". Categories come only from Sanity (curated in Studio, or
+// scripts/pms-category-overrides.json); the importer carries an existing one
+// forward when this column is blank.
 const fetchCombo=(strategyname,servicetype)=>fetchIaReport(strategyname,servicetype,{month,year,asOnDate:asOnDateRequest});
 /** Parse one combo's table; any header/row-shape problem is fatal. */
 function readCombo(label, html){
@@ -93,7 +99,7 @@ async function main(){
       const key=`${r.provider}|||${r.ia}`;if(seen.has(key))continue;
       if(MIN_AUM>0&&(r.aumCr===""||parseFloat(r.aumCr)<MIN_AUM))continue;
       seen.add(key);
-      lines.push([r.ia,r.provider,mapCategory(st+" "+r.ia),r.aumCr,"50",r.m1,r.m3,r.m6,r.y1,r.y2,r.y3,r.y4,r.y5,r.si,"","","",asOfDateCsv,SOURCE,""].map(csvEscape).join(","));
+      lines.push([r.ia,r.provider,"",r.aumCr,"50",r.m1,r.m3,r.m6,r.y1,r.y2,r.y3,r.y4,r.y5,r.si,"","","",asOfDateCsv,SOURCE,""].map(csvEscape).join(","));
       added++;total++;
     }
     console.log(`  ${st} / ${svc}: ${added}`);
