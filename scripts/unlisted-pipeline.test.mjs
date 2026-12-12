@@ -34,6 +34,7 @@ import {
   storedNameCorruption, nearbyExistingDocs, buildMatchedDocSet,
   stripListBoilerplate, normalizeCompanyName, declaredNameKey,
   planPriceHistoryPatch, PRICE_HISTORY_CAP,
+  classifyOcrLine, ocrColumnLayout, rupeeGlyphLikely,
 } from "./unlisted-matching.mjs";
 import { changeSince } from "../lib/unlisted-history.ts";
 import { loadUnlistedAliases } from "./unlisted-aliases.mjs";
@@ -56,6 +57,7 @@ import { cleanUnlistedName } from "./clean-unlisted-names.mjs";
 import { readUnlistedXlsxBytes, joinLogosToRows } from "./unlisted-xlsx.mjs";
 import { planAttachments, cropFileName, trimUniformWhiteBorder, writeCrops } from "./extract-unlisted-logos.mjs";
 import { slugify, normalizeIsoDate } from "./import-shared.mjs";
+import { reconcileOcrReadings } from "./unlisted-ocr.mjs";
 
 let passed = 0;
 const failures = [];
@@ -2182,6 +2184,130 @@ test("changeSince ignores array order and refuses a zero previous price", () => 
     { _key: "2026-08-09", d: "2026-08-09", p: 100 },
   ], 30), null, "a zero earlier price cannot yield a percentage");
 });
+
+/* ---------- OCR columns come from the header, never from position ---------- */
+// Dec 2026: the partner moved the DEALER column in front of the depository
+// ("S.No · Share Name · Retail Price · Dealer Price · Depository · Minimum Lot").
+// The old rule — "last number before the depository" — then read the dealer
+// figure as the price. Positions below are the real page-1 geometry (fractions
+// of a 1192px page); 9999 is a sentinel standing in for the dealer price.
+{
+  const W = 1192;
+  const at = (text, a, b) => ({ text, x0: a * W, x1: b * W });
+  const decHeader = [
+    at("S.No", 0.055, 0.08), at("Share", 0.215, 0.25), at("Name", 0.258, 0.29),
+    at("Retail", 0.526, 0.565), at("Price", 0.569, 0.6), at("Dealer", 0.624, 0.665), at("Price", 0.671, 0.7),
+    at("Depository", 0.742, 0.8), at("Applicable", 0.743, 0.8), at("Minimum", 0.856, 0.91), at("Lot", 0.922, 0.94), at("Size", 0.886, 0.91),
+  ];
+  const decRow = [
+    at("1", 0.068, 0.074), at("Adiance", 0.214, 0.27), at("Technologies", 0.276, 0.38),
+    at("₹3,450", 0.545, 0.583), at("₹9,999", 0.645, 0.683),
+    at("NSDL", 0.736, 0.77), at("&", 0.774, 0.782), at("CDSL", 0.785, 0.821), at("50", 0.879, 0.918),
+  ];
+
+  test("ocrColumnLayout: the retail band ends before the dealer header", () => {
+    const L = ocrColumnLayout(decHeader, W);
+    assert.ok(L, "layout read from the header");
+    assert.ok(L.retailStart < 0.545 * W && L.retailEnd <= 0.624 * W, "retail band sits under Retail Price only");
+    assert.ok(L.lotStart > 0.83 * W, "lot band starts at Minimum Lot Size");
+  });
+
+  test("Dec 2026 layout: the price is the RETAIL column, the dealer figure is never read", () => {
+    const r = classifyOcrLine(decRow, W, ocrColumnLayout(decHeader, W));
+    assert.equal(r.price, 3450);
+    assert.equal(r.name, "Adiance Technologies");
+    assert.equal(r.lotSize, 50);
+    assert.ok(!JSON.stringify(r).includes("9999") && !JSON.stringify(r).includes("9,999"), "no dealer digits anywhere in the row");
+  });
+
+  test("Dec 2026 layout: skip diagnostics never include the dealer column", () => {
+    const L = ocrColumnLayout(decHeader, W);
+    const broken = decRow.map((w) => (w.text === "₹3,450" ? { ...w, text: "₹3A50" } : w)); // corrupt retail OCR
+    const r = classifyOcrLine(broken, W, L);
+    assert.ok(r.error, "an unreadable retail price is skipped, not guessed");
+    assert.ok(!r.context.includes("9,999"), `context leaked the dealer column: ${r.context}`);
+  });
+
+  test("without a header the old positional rule would read the dealer column — and the fused-name guard catches it", () => {
+    const r = classifyOcrLine(decRow, W);
+    assert.equal(r.price, 9999, "documents the hazard: positional rule picks the dealer figure");
+    assert.ok(priceFusedName(r.name), "…and the real retail price lands on the name, which aborts the import");
+  });
+
+  test("the pre-Dec layout (dealer after the depository) still reads correctly through its header", () => {
+    const oldHeader = [
+      at("Share", 0.2, 0.24), at("Name", 0.25, 0.29), at("Retail", 0.42, 0.46), at("Price", 0.465, 0.5),
+      at("Depository", 0.53, 0.6), at("Dealer", 0.72, 0.76), at("Price", 0.765, 0.8), at("Minimum", 0.85, 0.9), at("Lot", 0.905, 0.92),
+    ];
+    const oldRow = [
+      at("Amol", 0.2, 0.24), at("Minechem", 0.245, 0.31), at("₹900", 0.44, 0.47),
+      at("NSDL", 0.54, 0.58), at("₹9,999", 0.74, 0.78), at("100", 0.87, 0.9),
+    ];
+    const r = classifyOcrLine(oldRow, W, ocrColumnLayout(oldHeader, W));
+    assert.equal(r.price, 900);
+    assert.equal(r.lotSize, 100);
+    assert.equal(r.name, "Amol Minechem");
+  });
+
+  test("ocrColumnLayout: the page legend \"Retail & Dealer (internal)\" is not taken for the header", () => {
+    // Real page geometry: the legend sits ~0.04 of the page above the header row.
+    const y = (w, top) => ({ ...w, y0: top * 1684, y1: (top + 0.012) * 1684 });
+    const legend = [at("Retail", 0.044, 0.075), at("&", 0.079, 0.083), at("Dealer", 0.088, 0.12), at("(internal)", 0.126, 0.174)].map((w) => y(w, 0.107));
+    const header = decHeader.map((w) => y(w, /Depository|Minimum|Lot/.test(w.text) ? 0.143 : /Applicable|Size/.test(w.text) ? 0.158 : 0.15));
+    const L = ocrColumnLayout([...legend, ...header], W);
+    assert.ok(L.retailStart > 0.5 * W, `picked the legend: retailStart=${(L.retailStart / W).toFixed(3)}`);
+    assert.equal(classifyOcrLine(decRow, W, L).price, 3450);
+  });
+
+  test("names start at the Share Name column — logo-cell junk is dropped", () => {
+    const L = ocrColumnLayout(decHeader, W);
+    const junk = [at("6C", 0.12, 0.16), ...decRow];
+    assert.equal(classifyOcrLine(junk, W, L).name, "Adiance Technologies");
+  });
+
+  test("rupeeGlyphLikely: bare prices are not mistaken for a ₹-as-3 list", () => {
+    const real = ["3450", "14", "735", "2500", "76", "765", "900", "232", "555", "575", "56", "285", "425", "655", "24", "1025", "338", "42", "64", "15"];
+    assert.equal(rupeeGlyphLikely(real), false);
+    assert.equal(rupeeGlyphLikely(real.map((t) => "3" + t)), true, "every token led by a phantom 3");
+    assert.equal(rupeeGlyphLikely(real.map((t) => "₹" + t)), true);
+    assert.equal(rupeeGlyphLikely(["3450"]), true, "too few tokens → historical default");
+  });
+
+  test("a real leading 3 is kept when the list prints no ₹ glyph", () => {
+    const sym = (text, x0) => ({ text, x0, x1: x0 + 8 });
+    const word = { ...at("3450", 0.545, 0.583), symbols: [sym("3", 650), sym("4", 659), sym("5", 668), sym("0", 677)] };
+    const row = decRow.map((w) => (w.text === "₹3,450" ? word : w));
+    const L = ocrColumnLayout(decHeader, W);
+    assert.equal(classifyOcrLine(row, W, { ...L, phantomRupee: false }).price, 3450);
+    assert.equal(classifyOcrLine(row, W, { ...L, phantomRupee: true }).price, 450, "documents the old rule's misfire");
+  });
+
+  test("two OCR readings: only rows they agree on are imported", () => {
+    const r = (name, price, lotSize, yc, page = 1) => ({ name, price, depository: "NSDL", lotSize, page, yc });
+    const primary = {
+      rows: [r("Adiance Technologies", 3450, 50, 0.20), r("Bharat Refractories", 194, 250, 0.23), r("Bombay Gas", 115, 500, 0.26), r("Lonely Row", 10, 100, 0.29)],
+      skipped: [{ line: "page 1: National E-Repository", reason: "retail price OCR unreliable", page: 1, yc: 0.32 }],
+    };
+    const secondary = {
+      rows: [r("ADIANCE TECHNOLOGIES", 3450, 50, 0.2015), r("Bharat Refractories", 196, 250, 0.2305), r("Bombay Gas", 115, 250, 0.26), r("National E-Repository", 4, 1000, 0.3205), r("Extra", 9, 1, 0.5)],
+      skipped: [],
+    };
+    const { rows, skipped } = reconcileOcrReadings(primary, secondary);
+    assert.deepEqual(rows.map((x) => [x.name, x.price, x.lotSize]), [["Adiance Technologies", 3450, 50]]);
+    assert.ok(rows.every((x) => !("page" in x) && !("yc" in x)), "position fields are internal");
+    const why = skipped.map((s) => s.reason).join(" | ");
+    assert.match(why, /disagree on the retail price \(₹194 vs ₹196\)/);
+    assert.match(why, /disagree on the lot size \(500 vs 250\)/);
+    assert.equal(skipped.filter((s) => /National/.test(s.line)).length, 1, "a row one reading skipped is reported once, never imported");
+    assert.ok(skipped.some((s) => /Lonely Row/.test(s.line)) && skipped.some((s) => /Extra/.test(s.line)), "one-sided rows are skipped");
+  });
+
+  test("ocrColumnLayout: no Retail label, or nothing to its right, means no layout", () => {
+    assert.equal(ocrColumnLayout(decHeader.filter((w) => w.text !== "Retail"), W), null);
+    assert.equal(ocrColumnLayout([at("Retail", 0.5, 0.55), at("Price", 0.56, 0.6)], W), null);
+    assert.equal(ocrColumnLayout([], W), null);
+  });
+}
 
 /* ---------- report ---------- */
 

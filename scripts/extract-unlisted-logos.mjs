@@ -71,6 +71,7 @@ import {
   sanityQuery, sanityMutate, sanityUploadImage,
 } from "./import-shared.mjs";
 import { classifyOcrLine, resolveUnlistedTarget } from "./unlisted-matching.mjs";
+import { columnLayoutsForPages } from "./unlisted-ocr.mjs";
 import { loadUnlistedAliases, ALIASES_DISPLAY_PATH } from "./unlisted-aliases.mjs";
 import { readUnlistedXlsx, joinLogosToRows } from "./unlisted-xlsx.mjs";
 
@@ -514,18 +515,27 @@ const worker = await createWorker("eng", OEM.LSTM_ONLY, { langPath: langDir, gzi
 const pages = []; // { index, buf, width, height, rows:[{name, nameStartX, y0, y1}], pitch }
 const allNameStartX = [];
 try {
+  // OCR every page first, then read each page's column header so names are
+  // cut at the Retail Price column (same bands as the price importer).
+  const rendered = [];
   for (const [i, page] of shots.pages.entries()) {
     const buf = pageBuffer(page);
     if (!buf) continue;
+    const { data } = await worker.recognize(buf, {}, { blocks: true, text: true });
+    rendered.push({ i, buf, data });
+  }
+  const { layouts } = await columnLayoutsForPages({
+    worker, pages: rendered.map((r) => ({ buf: r.buf })), loadImage, createCanvas, ocrData: rendered.map((r) => r.data),
+  });
+  for (const [n, { i, buf, data }] of rendered.entries()) {
     const img = await loadImage(buf);
     const width = img.width, height = img.height;
-    const { data } = await worker.recognize(buf, {}, { blocks: true, text: true });
     const rows = [];
     for (const block of data.blocks ?? [])
       for (const para of block.paragraphs ?? [])
         for (const line of para.lines ?? []) {
           const words = line.words.map((w) => ({ text: w.text, x0: w.bbox.x0, x1: w.bbox.x1, symbols: [] }));
-          const parsed = classifyOcrLine(words, width);
+          const parsed = classifyOcrLine(words, width, layouts[n]);
           if (!parsed || parsed.error || parsed.nameStartX == null) continue;
           rows.push({ name: parsed.name, nameStartX: parsed.nameStartX, y0: line.bbox.y0, y1: line.bbox.y1 });
           allNameStartX.push(parsed.nameStartX);

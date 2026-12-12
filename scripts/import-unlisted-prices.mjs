@@ -304,7 +304,8 @@ if (isPdf) {
   // The partner's designed export draws all text as vector outlines (zero
   // fonts), so text extraction can also come back empty. Either way we render
   // each page and OCR it — the dealer column is excluded by x-position inside
-  // classifyOcrLine, so it is never read.
+  // classifyOcrLine, using column bands read from each page's header labels
+  // (unlisted-ocr.mjs), so it is never read.
   if (rows.length === 0) {
     if (!textLayerUntrusted) console.log("No text layer found in the PDF — switching to OCR (about 5s per page)…");
     let ocr;
@@ -317,7 +318,7 @@ if (isPdf) {
       // untrustworthy, and the dataset it would write to is publicly readable.
       console.error(
         `\nABORTED — this PDF cannot be read safely. Nothing was written to Sanity.\n\n` +
-        `  OCR is unavailable: ${err.message}\n\n` +
+        `  OCR could not read it: ${err.message}\n\n` +
         (textLayerUntrusted
           ? "  The PDF's text layer WAS readable, but it produced price-fused company names, so it is not a\n" +
             "  usable fallback — importing it would publish the wrong column and duplicate every company.\n\n"

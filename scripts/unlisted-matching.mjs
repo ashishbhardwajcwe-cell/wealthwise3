@@ -274,8 +274,14 @@ export function parsePriceListText(text) {
  * So: a real narrow leading "1" (case none — ₹ merged or separate) is never
  * stripped, and the phantom "3" always is. Returns the numeric price, or null
  * when the word has no symbols (caller falls back to text parsing).
+ *
+ * Rule (b) only holds for a list that PRINTS the ₹ glyph. The Dec 2026 layout
+ * prints bare numbers, and there it turned ₹3,450 into 450. The OCR reader
+ * therefore measures the document first (rupeeGlyphLikely: most retail tokens
+ * begin with a ₹-shaped "3" or a glyph) and passes phantomRupee=false when
+ * it doesn't, which disables (b). (a) and (c) are harmless either way.
  */
-export function retailFromSymbols(word) {
+export function retailFromSymbols(word, { phantomRupee = true } = {}) {
   const syms = word?.symbols;
   if (!syms?.length) return null;
   const s = [...syms];
@@ -290,10 +296,93 @@ export function retailFromSymbols(word) {
     const rest = digitW.slice(1).sort((a, b) => a - b);
     const median = rest.length ? rest[Math.floor(rest.length / 2)] : 0;
     const wide = median > 0 && first.x1 - first.x0 >= median * 1.4;
-    if (first.text === "3" && !wide) s.shift(); // (b) phantom ₹-as-3; (c) wide digit kept
+    if (phantomRupee && first.text === "3" && !wide) s.shift(); // (b) phantom ₹-as-3; (c) wide digit kept
   }
   while (s.length && !/\d/.test(s[0].text)) s.shift(); // any leftover leading comma
   return parseInr(s.map((x) => x.text).join(""));
+}
+
+/**
+ * Does this list print a ₹ glyph in front of its retail prices? Given the raw
+ * OCR text of every retail-band token in the document: when the ₹ is printed
+ * it OCRs as a leading "3" or a non-digit glyph on nearly every price; when it
+ * isn't, leading digits are spread the way real prices are. Fewer than 20
+ * tokens → assume the glyph (the historical default).
+ */
+export function rupeeGlyphLikely(retailTokens) {
+  const toks = (retailTokens ?? []).map((t) => String(t).trim()).filter((t) => /\d/.test(t));
+  if (toks.length < 20) return true;
+  const marked = toks.filter((t) => /^3/.test(t) || /^[^\d]/.test(t)).length;
+  return marked / toks.length >= 0.8;
+}
+
+/**
+ * Column bands from the OCR'd column-header row, in page pixels.
+ *
+ * The partner has reordered this list's columns before (Dec 2026: the DEALER
+ * price moved from after the depository to directly after the retail price —
+ * "S.No · Share Name · Retail Price · Dealer Price · Depository Applicable ·
+ * Minimum Lot Size"). Any fixed-position rule then reads the wrong column, and
+ * "the last number before the depository" became the dealer price. So the
+ * columns are located by their header LABELS, never by position:
+ *
+ *   retail band  [Retail.x0 − margin, start of the next header to its right)
+ *   lot band     [Minimum/Lot.x0 − margin, next header or page edge)
+ *
+ * Nothing else is a value band. The dealer column — wherever it sits — is in
+ * neither, so its tokens are never read into a row.
+ *
+ * `words` are { text, x0, x1, y0?, y1? } from the header band. The page also
+ * carries a legend ("Retail & Dealer (internal)") above the table, so when
+ * several "Retail" words are present the one with the most column labels
+ * beside it — to its right and, when y is known, within a few line-heights —
+ * is the header. Returns { retailStart, retailEnd, lotStart, lotEnd,
+ * nameStart } (nameStart null when no "Share Name" label was read) or null
+ * when no "Retail" label with a header to its right was found (the caller
+ * must then refuse to read prices, not fall back to guessing).
+ */
+export function ocrColumnLayout(words, pageWidth) {
+  if (!words?.length || !pageWidth) return null;
+  const margin = pageWidth * 0.015;
+  const letters = (s) => String(s).replace(/[^a-z]/gi, "");
+  const KINDS = { dealer: /^dealer$/i, deposit: /^deposit/i, minimum: /^minimum$/i, lot: /^lot$/i };
+  const near = (a, b) => {
+    if (a.y0 === undefined || b.y0 === undefined) return true;
+    const h = Math.max(a.y1 - a.y0, 1);
+    return Math.abs((a.y0 + a.y1) / 2 - (b.y0 + b.y1) / 2) <= h * 4;
+  };
+  // Label words beside one Retail candidate, first (leftmost) per kind.
+  const besideOf = (retail) => {
+    const out = {};
+    for (const [kind, re] of Object.entries(KINDS)) {
+      out[kind] = words
+        .filter((w) => re.test(letters(w.text)) && w.x0 > retail.x1 && near(retail, w))
+        .sort((a, b) => a.x0 - b.x0)[0];
+    }
+    return out;
+  };
+  const candidates = words
+    .filter((w) => /^retail$/i.test(letters(w.text)))
+    .map((w) => ({ w, beside: besideOf(w) }))
+    .map((c) => ({ ...c, score: Object.values(c.beside).filter(Boolean).length }))
+    .sort((a, b) => b.score - a.score || b.w.x0 - a.w.x0);
+  if (!candidates.length || candidates[0].score === 0) return null;
+  const { w: retail, beside } = candidates[0];
+  const others = [beside.dealer, beside.deposit, beside.minimum ?? beside.lot].filter(Boolean);
+  if (others.length === 0) return null;
+  const starts = others.map((w) => w.x0 - margin).sort((a, b) => a - b);
+  const retailStart = retail.x0 - margin;
+  const retailEnd = starts[0];
+  const lot = beside.minimum ?? beside.lot;
+  const lotStart = lot ? lot.x0 - margin : null;
+  // Name column: from the "Share" / "Name" label left of Retail (the logo cell
+  // and serial number sit further left and OCR as junk like "6C", "an", "f.}").
+  const nameLabel = words
+    .filter((w) => /^(share|name|company)$/i.test(letters(w.text)) && w.x1 < retail.x0 && near(retail, w))
+    .sort((a, b) => a.x0 - b.x0)[0];
+  const nameStart = nameLabel ? nameLabel.x0 - margin : null;
+  const lotEnd = lotStart === null ? null : (starts.find((s) => s > lotStart) ?? pageWidth);
+  return { retailStart, retailEnd, lotStart, lotEnd, nameStart };
 }
 
 /**
@@ -309,10 +398,17 @@ export function retailFromSymbols(word) {
  * accepted from beyond LOT_BOUNDARY, so a missing lot token can never cause
  * a dealer figure to be mistaken for a lot size.
  *
+ * Pass `layout` (from ocrColumnLayout) whenever the header was read — the OCR
+ * importer always does, and refuses to run without one. With a layout the
+ * retail price is taken ONLY from the retail band, the name only from left of
+ * it, and the lot only from the lot band; every other numeric token, the
+ * dealer column included, is ignored. The positional rules below remain for
+ * callers without a header (tests, old fixtures).
+ *
  * Returns { name, price, depository, lotSize? } | null (not a data row) |
  * { error } (row-shaped but invalid).
  */
-export function classifyOcrLine(words, pageWidth) {
+export function classifyOcrLine(words, pageWidth, layout = null) {
   if (!words?.length || !pageWidth) return null;
 
   // Depository anchor: NSDL/CDSL tokens (OCR-tolerant, incl. fused "&CDsSL").
@@ -329,19 +425,35 @@ export function classifyOcrLine(words, pageWidth) {
   // Diagnostics context for skip reports: ONLY the name+retail zone (left of
   // the depository). Never includes the dealer band, so skip lines can be
   // printed and shared safely.
+  // With a layout the zone ends at the retail band's right edge, so a dealer
+  // column sitting before the depository is excluded too.
+  const zoneEnd = layout ? layout.retailEnd : depoStart;
   const context = words
-    .filter((w) => w.x1 <= depoStart)
+    .filter((w) => w.x1 <= zoneEnd)
     .map((w) => w.text)
     .join(" ")
     .slice(0, 70);
 
-  // Retail: rightmost numeric token left of the depository column.
-  const leftNums = words
-    .filter((w) => w.x1 <= depoStart && (numOf(w.text) !== null || retailFromSymbols(w) !== null))
-    .sort((a, b) => a.x0 - b.x0);
-  const priceWord = leftNums.at(-1);
-  if (!priceWord || priceWord.x0 < pageWidth * 0.3) {
-    return { error: "no retail price found left of the depository column", context };
+  const symOpts = { phantomRupee: layout?.phantomRupee !== false };
+  const isNumeric = (w) => numOf(w.text) !== null || retailFromSymbols(w, symOpts) !== null;
+  const centre = (w) => (w.x0 + w.x1) / 2;
+  let priceWord;
+  if (layout) {
+    // Retail: the numeric token(s) centred inside the retail band — nothing else.
+    priceWord = words
+      .filter((w) => isNumeric(w) && centre(w) >= layout.retailStart && centre(w) < layout.retailEnd)
+      .sort((a, b) => a.x0 - b.x0)
+      .at(-1);
+    if (!priceWord) return { error: "no retail price found under the Retail Price header", context };
+  } else {
+    // Retail: rightmost numeric token left of the depository column.
+    priceWord = words
+      .filter((w) => w.x1 <= depoStart && isNumeric(w))
+      .sort((a, b) => a.x0 - b.x0)
+      .at(-1);
+    if (!priceWord || priceWord.x0 < pageWidth * 0.3) {
+      return { error: "no retail price found left of the depository column", context };
+    }
   }
   // Reliability gate. The ₹ symbol OCRs as a leading ₹/R/%/? (or Rs) glyph —
   // strip at most one — after which a real price is PURE digits. Any trailing
@@ -353,7 +465,7 @@ export function classifyOcrLine(words, pageWidth) {
   if (!/^\d[\d,]*(?:\.\d{1,2})?$/.test(rawStripped)) {
     return { error: `retail price OCR unreliable (read "${priceWord.text}") — enter this row manually`, context };
   }
-  const price = retailFromSymbols(priceWord) ?? numOf(priceWord.text);
+  const price = retailFromSymbols(priceWord, symOpts) ?? numOf(priceWord.text);
   if (!(price > PRICE_MIN_EXCL && price < PRICE_MAX_EXCL)) {
     return { error: `retail price ${price} outside (0, 50L)`, context };
   }
@@ -361,8 +473,10 @@ export function classifyOcrLine(words, pageWidth) {
   // Name: word tokens left of the retail price. Leading logo junk OCRs as
   // letter-free tokens ("@®", "&3", "#7", "3]") — drop everything before the
   // first token that contains a letter ("63Sats" qualifies).
+  const nameEnd = layout ? Math.min(layout.retailStart, priceWord.x0) : priceWord.x0;
+  const nameFrom = layout?.nameStart ?? -Infinity;
   const nameWords = words
-    .filter((w) => w.x1 <= priceWord.x0)
+    .filter((w) => w.x1 <= nameEnd && w.x0 >= nameFrom)
     .sort((a, b) => a.x0 - b.x0);
   const firstLetter = nameWords.findIndex((w) => /[a-z]/i.test(w.text));
   const selected = firstLetter === -1 ? [] : nameWords.slice(firstLetter).filter((w) => /[a-z0-9]/i.test(w.text));
@@ -377,8 +491,11 @@ export function classifyOcrLine(words, pageWidth) {
 
   // Lot: numeric tokens beyond LOT_BOUNDARY only. Numeric tokens between the
   // depository and the boundary are the dealer price — deliberately unread.
+  const inLot = layout
+    ? (w) => layout.lotStart !== null && w.x0 >= layout.lotStart && w.x0 < layout.lotEnd
+    : (w) => w.x0 >= LOT_BOUNDARY;
   const lotWord = words
-    .filter((w) => w.x0 >= LOT_BOUNDARY && numOf(w.text) !== null)
+    .filter((w) => inLot(w) && numOf(w.text) !== null)
     .sort((a, b) => a.x0 - b.x0)
     .at(-1);
   let lotSize;
