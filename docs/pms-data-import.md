@@ -131,6 +131,23 @@ APMI's benchmark/index rows share the table with the approaches; `fetch:pms`
 leaves them out of the strategy CSV (and says which it skipped) — those are
 what `fetch:benchmark` reads.
 
+**When the APMI fetch carries no benchmark row** (the header-mapped
+`fetch-apmi-pms.mjs` HTML table doesn't — `fetch:benchmark` then prints
+"UPDATE BENCHMARK MANUALLY"), take the S&P BSE 500 TRI figures from APMI's
+own report and feed them to the same script, so the document is written by
+one code path with the same validation. Build a one-row JSON file **outside
+the repo** (scratchpad), dry-run, then write:
+
+```bash
+echo '{"rows":[{"name":"S&P BSE 500 TRI","1M":"11.28","3M":"4.15","6M":"8.18","1Y":"2.34","2Y":"4.29","3Y":"11.37","4Y":"11.89","5Y":"11.65"}]}' > "$TMPDIR/benchmark.json"
+node scripts/fetch-benchmark.mjs --file "$TMPDIR/benchmark.json" --asof 2026-11-30 --source "APMI monthly report November 2026" --dry-run
+node scripts/fetch-benchmark.mjs --file "$TMPDIR/benchmark.json" --asof 2026-11-30 --source "APMI monthly report November 2026"
+```
+
+The write is a `createOrReplace`: a period you leave out (e.g. since
+inception) is removed, never carried over from last month. Never reuse the
+previous month's figures.
+
 **Manual path**, when you only want a shortlist:
 
 1. Open APMI's monthly performance section and pick the strategies you
@@ -254,6 +271,20 @@ id is never rewritten. Four guards make this robust:
   Use the id the importer would mint itself (`newStrategyId(manager,
   strategyName)` in `scripts/pms-matching.mjs`). It reports as `STALE` until
   the first real import creates the document.
+
+  **Proving a rename before pinning it.** A whole manager renamed (Nov 2026:
+  Wealth Managers (India) → Scripbox Wealth Managers; Way2Wealth Brokers →
+  Shriram Financial Services) shows up as a block of "would create" rows
+  whose strategy names exist under a manager that vanished this month. Pin a
+  row to the old document only when its numbers continue:
+  - **3M chain** — this month's 3M must equal last three months' 1M
+    compounded: `(1+Sep1M)(1+Oct1M)(1+Nov1M) − 1`, within ~0.02 pp of
+    rounding. Use `scripts/archive/` for the earlier months.
+  - **AUM** — last month's AUM × (1 + this month's 1M) should land near this
+    month's AUM (flows move it; a jump of multiples doesn't fit).
+  - SI and 3Y should move by a plausible amount, not reset.
+  Write the numbers into the pin's `note`. If the chain misses by more than
+  rounding, don't pin — let it create and ask.
 
   ```jsonc
   {
