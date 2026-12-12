@@ -36,7 +36,7 @@ const fmtPct1 = (v) => `${v < 0 ? "&minus;" : ""}${Math.abs(v).toFixed(1)}%`;
 const pct = (n, of) => Math.round((n / of) * 100);
 const dateLong = new Date(`${d.asOf}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const caption = (what) =>
-  `<figcaption>${what} Data as on ${dateLong} &middot; Source: APMI monthly report &middot; Benchmark: S&amp;P BSE 500 TRI. Returns net of fees; 1-year absolute, 3- and 5-year annualised.</figcaption>`;
+  `<figcaption>${what} Data as on ${dateLong} &middot; Source: APMI monthly report &middot; Benchmark: S&amp;P BSE 500 TRI. Returns net of fees; 1-, 3- and 6-month figures absolute, 1-year and longer annualised.</figcaption>`;
 
 /** A bar rect with only the chosen corners rounded (r = 4), as an SVG path. */
 function bar(x, y, w, h, { top = false, right = false, left = false } = {}, fill = "", title = "") {

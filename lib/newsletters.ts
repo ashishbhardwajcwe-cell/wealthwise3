@@ -27,6 +27,16 @@ export interface NewsletterIssue {
 
 export const NEWSLETTERS: NewsletterIssue[] = [
   {
+    slug: "2026-11",
+    label: "November 2026",
+    asOfDate: "2026-11-30",
+    title: "The bar went up. Two in three fell short.",
+    summary:
+      "Over three years to 30 Nov 2026, 681 of 1,034 PMS strategies returned less than the S&P BSE 500 TRI, which compounded at 11.4% a year, net of fees.",
+    file: "/newsletters/PlanMyCashflows-PMS-Brief-November-2026.pdf",
+    pages: 4,
+  },
+  {
     slug: "2026-10",
     label: "October 2026",
     asOfDate: "2026-10-31",
