@@ -163,6 +163,41 @@ export function findPmsStrategyBySlug(
   return (slugCacheFor(all).bySlug.get(slug) as LivePmsStrategy | undefined) ?? null;
 }
 
+/**
+ * The strategy an OLD slug belonged to, for a URL that no longer resolves.
+ *
+ * Slugs follow the strategy name (plus the manager when two strategies share
+ * a name), so an APMI rename — "Reverse Research" → "Prodigy Growth Strategy",
+ * or a whole manager renamed — silently retired the old URL. The importer
+ * records each document's earlier names (formerNames / formerManagers); this
+ * rebuilds every slug shape those names could have produced: the bare name,
+ * and the name with any current or former manager appended (the collision
+ * form, which also covers a strategy whose name-twin has since gone away).
+ *
+ * Only call it after findPmsStrategyBySlug() misses — a live slug always wins.
+ * Returns null unless exactly one strategy claims the slug: two candidates
+ * means we can't know which one the visitor wanted, and a wrong 301 is worse
+ * than a 404.
+ */
+export function findRenamedPmsStrategy(
+  all: LivePmsStrategy[],
+  slug: string,
+): LivePmsStrategy | null {
+  let hit: LivePmsStrategy | null = null;
+  for (const s of all) {
+    const names = [s.strategyName, ...(s.formerNames ?? [])];
+    const managers = [s.manager, ...(s.formerManagers ?? [])].map(slugifyHeading);
+    const claims = names.some((n) => {
+      const base = slugifyHeading(n);
+      return (base === slug && n !== s.strategyName) || managers.some((m) => `${base}-${m}` === slug);
+    });
+    if (!claims) continue;
+    if (hit && hit !== s) return null;
+    hit = s;
+  }
+  return hit;
+}
+
 /* ---------------------------------------------------------------------------
    Portfolio managers (AMCs)
 
@@ -230,6 +265,19 @@ export function groupPmsByManager(clean: LivePmsStrategy[]): PmsManagerGroup[] {
 /** The one group a /pms/amc/[slug] page renders, or null when nothing matches. */
 export function findPmsManagerBySlug(clean: LivePmsStrategy[], slug: string): PmsManagerGroup | null {
   return groupPmsByManager(clean).find((g) => g.slug === slug) ?? null;
+}
+
+/**
+ * The CURRENT manager slug an old /pms/amc/[slug] belonged to, when the
+ * manager has been renamed (formerManagers). Null unless exactly one current
+ * manager claims it. Call only after findPmsManagerBySlug() misses.
+ */
+export function findRenamedPmsManagerSlug(clean: LivePmsStrategy[], slug: string): string | null {
+  const owners = new Set<string>();
+  for (const s of clean) {
+    if ((s.formerManagers ?? []).some((m) => slugifyHeading(m) === slug)) owners.add(pmsManagerSlug(s.manager));
+  }
+  return owners.size === 1 ? [...owners][0] : null;
 }
 
 /* ---------------------------------------------------------------------------

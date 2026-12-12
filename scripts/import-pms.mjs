@@ -66,7 +66,7 @@
 import { readFileSync } from "node:fs";
 import { requireSanityEnv, readCsvArg, num, prune, sanityUpsert, sanityQuery, normalizeIsoDate } from "./import-shared.mjs";
 import { CSV_COLUMNS, RETURN_COLUMNS } from "./pms-csv.mjs";
-import { resolveImportTarget, buildExistingIndex, legacyStrategyId, pairKey } from "./pms-matching.mjs";
+import { resolveImportTarget, buildExistingIndex, legacyStrategyId, pairKey, withFormerName } from "./pms-matching.mjs";
 import { loadPins, applyPins, pinSuggestion } from "./pms-pins.mjs";
 
 const DRY_RUN = process.argv.includes("--dry-run");
@@ -260,12 +260,14 @@ if (empty.length) {
 // ---------- match rows to documents + carry-forward ----------
 const existing = await sanityQuery(
   env,
-  `*[_type == "pmsStrategy" && !(_id in path("drafts.**"))]{ _id, strategyName, manager, category, notes, minInvestmentL, fees }`,
+  `*[_type == "pmsStrategy" && !(_id in path("drafts.**"))]{ _id, strategyName, manager, formerNames, formerManagers, category, notes, minInvestmentL, fees }`,
 );
 const index = buildExistingIndex(existing);
 const existingById = index.byId;
 
 const label = (d) => `${d.manager} — ${d.strategyName}`;
+/** Renames recorded this run (old name kept so its URL redirects). */
+const nameHistory = [];
 
 /*
  * ---------- persistent pins ----------
@@ -442,6 +444,22 @@ for (const doc of docs) {
     if (!doc.notes && prev.notes) doc.notes = prev.notes;
     if (doc.minInvestmentL === undefined && prev.minInvestmentL !== undefined) doc.minInvestmentL = prev.minInvestmentL;
     if (!doc.fees && prev.fees) doc.fees = prev.fees;
+
+    // Earlier names keep old /pms URLs redirecting (lib/pms.ts
+    // findRenamedPmsStrategy). Always carried forward — createOrReplace
+    // would wipe them — but a NEW earlier name is recorded only when this row
+    // reached the document deliberately: a pin (evidence in its note) or the
+    // matcher's rename match. An "exact" match can't differ by name, and
+    // anything else could be a collision victim holding another strategy's
+    // name, which would mint a wrong redirect.
+    const deliberate = Boolean(doc.__pinnedId) || target.matchType === "renamed";
+    const fn = withFormerName(prev.formerNames, deliberate ? prev.strategyName : null, doc.strategyName);
+    const fm = withFormerName(prev.formerManagers, deliberate ? prev.manager : null, doc.manager);
+    if (fn.length) doc.formerNames = fn;
+    if (fm.length) doc.formerManagers = fm;
+    if (fn.length > (prev.formerNames?.length ?? 0) || fm.length > (prev.formerManagers?.length ?? 0)) {
+      nameHistory.push(`${label(prev)} → ${label(doc)}`);
+    }
   }
   delete doc.__pinnedId;
   delete doc.__pinnedBy;
@@ -494,6 +512,10 @@ if (DRY_RUN) {
     console.log("\nRename matches (CSV name → existing document kept):");
     for (const r of renamed) console.log(`  • ${r.row} → ${r.keeps}  [${r.id}]`);
   }
+  if (nameHistory.length) {
+    console.log(`\nOld names recorded for redirects (${nameHistory.length}) — the old /pms URL will 301 to the new one:`);
+    for (const h of nameHistory) console.log(`  • ${h}`);
+  }
   if (created.length) {
     console.log(`\nWould create ${created.length} document(s):`);
     for (const c of created) console.log(`  • ${c.row}  [${c.id}]`);
@@ -521,4 +543,5 @@ if (renamed.length) {
   console.log("\nRename matches (CSV name → existing document kept):");
   for (const r of renamed) console.log(`  • ${r.row} → ${r.keeps}  [${r.id}]`);
 }
+if (nameHistory.length) console.log(`\nOld names recorded for redirects: ${nameHistory.length} (old /pms URLs now 301 to the new names).`);
 console.log("\nThe /investment-products/pms page will show them after the next revalidation/deploy.");

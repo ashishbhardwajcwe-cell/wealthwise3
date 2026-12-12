@@ -92,6 +92,8 @@ export const livePmsStrategiesQuery = groq`
       _id,
       strategyName,
       manager,
+      formerNames,
+      formerManagers,
       category,
       aumCr,
       minInvestmentL,

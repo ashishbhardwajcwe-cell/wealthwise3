@@ -33,6 +33,7 @@ import {
   newStrategyId,
   resolveImportTarget,
   pairKey,
+  withFormerName,
 } from "./pms-matching.mjs";
 import { lastDayOfMonth, monthEndIso } from "./import-shared.mjs";
 import { loadPins, applyPins, exactKey } from "./pms-pins.mjs";
@@ -602,6 +603,23 @@ test("the committed overrides file parses and every entry is well-formed", () =>
   for (const e of [...o.resolved, ...o.unresolved]) {
     assert.ok(e.manager && e.strategyName, "every entry needs both names");
   }
+});
+
+/* ---------- former names (old /pms URLs redirect) ---------- */
+
+test("a rename records the old name, once, and never the current one", () => {
+  assert.deepEqual(withFormerName(undefined, "Reverse Research", "Prodigy Growth Strategy"), ["Reverse Research"]);
+  assert.deepEqual(withFormerName(["Reverse Research"], "Reverse Research", "Prodigy Growth Strategy"), ["Reverse Research"]);
+  assert.deepEqual(withFormerName([], "Same Name", " Same Name "), []);
+});
+
+test("earlier names are carried forward and never dropped", () => {
+  // A second rename keeps the first one: links to either old URL must still land.
+  assert.deepEqual(withFormerName(["A"], "B", "C"), ["A", "B"]);
+  // No previous name (not a deliberate match): the list still survives the createOrReplace.
+  assert.deepEqual(withFormerName(["A"], null, "C"), ["A"]);
+  // A strategy renamed BACK to an old name doesn't keep that name as an alias of itself.
+  assert.deepEqual(withFormerName(["A", "B"], "B", "A"), ["B"]);
 });
 
 /* ---------- report ---------- */

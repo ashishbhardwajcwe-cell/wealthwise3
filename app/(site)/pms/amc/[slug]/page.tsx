@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getLivePmsStrategies } from "@/lib/investment-data";
 import {
   cleanPmsStrategies,
   findPmsManagerBySlug,
+  findRenamedPmsManagerSlug,
   groupPmsByManager,
   pmsCategorySlug,
 } from "@/lib/pms";
@@ -63,7 +64,12 @@ export default async function PmsAmcPage({ params }: Props) {
   const { slug } = await params;
   const clean = cleanPmsStrategies(await getLivePmsStrategies());
   const amc = findPmsManagerBySlug(clean, slug);
-  if (!amc) notFound();
+  if (!amc) {
+    // Manager renamed (e.g. Wealth Managers (India) → Scripbox): 301 the old page.
+    const moved = findRenamedPmsManagerSlug(clean, slug);
+    if (moved) permanentRedirect(`/pms/amc/${moved}`);
+    notFound();
+  }
 
   const items = amc.strategies.map((s) => toStrategyLink(s, clean));
   const asOn = fmtAsOf(latestAmfiDate(amc.strategies.map((s) => s.asOfDate)));

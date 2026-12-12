@@ -286,6 +286,26 @@ id is never rewritten. Four guards make this robust:
   Write the numbers into the pin's `note`. If the chain misses by more than
   rounding, don't pin — let it create and ask.
 
+- **Old URLs follow a rename.** `/pms/<slug>` is built from the strategy name
+  (plus the manager when two strategies share a name), so a rename used to
+  retire the old URL. When a row reaches an existing document through a pin
+  or a rename match, the importer now appends the document's previous name
+  to `formerNames` (and the previous manager to `formerManagers`) and carries
+  both forward every month. `findRenamedPmsStrategy` / `findRenamedPmsManagerSlug`
+  in `lib/pms.ts` send the old strategy and `/pms/amc/` URLs to the current
+  ones. Exact matches never record a name, so a collision victim holding
+  another strategy's name can't mint a wrong redirect, and an old slug that
+  two strategies could claim stays a 404. The dry run lists the names it
+  would record. The strategy route streams (`loading.tsx`), so the redirect
+  arrives as an instant meta refresh on a 200, which Google treats as
+  permanent; `/pms/amc/` returns a real 308.
+
+  Renames from before this existed (the Neo and Fortuna renames in Oct 2026; MIV,
+  Trustline, Scripbox and Shriram in Nov 2026) were backfilled once with
+  `node scripts/backfill-pms-former-names.mjs` (dry run; `--apply` writes).
+  It trusts only pins whose note records a rename, plus the archived name
+  for that id, and is safe to re-run.
+
   ```jsonc
   {
     "pins": [
