@@ -117,6 +117,14 @@ shifted every figure from 1Y onwards the day it came back. Now an unmapped
 header or a row whose cell count doesn't match the header stops the fetch.
 `fetch:pms` reads a saved JSON payload instead.
 
+**Neither fetcher writes a category.** Categories are never inferred from APMI
+data. `fetch-apmi-pms.mjs` used to tag every row from APMI's Debt, Hybrid and
+Multi Asset tabs "Hybrid", which is how about 520 documents came to carry
+that value (Dec 2026: removed; existing values untouched). The `category`
+column is now always blank in the fetched CSV; the importer keeps whatever
+category the document already has, and new strategies arrive uncategorised
+until someone curates them.
+
 `fetch:pms` writes every column below — including all nine return windows —
 straight from APMI's own report, so no period can be left out by hand. Run
 `--inspect` first on each new month's payload: it prints the table it found,
@@ -142,7 +150,7 @@ what `fetch:benchmark` reads.
    |---|---|---|
    | strategyName | ✅ | e.g. `India Growth Multicap` |
    | manager | ✅ | the PMS firm |
-   | category | – | one of `Multicap, Largecap, Midcap, Smallcap, Thematic, Quant, Hybrid, Debt` — each value gets a `/pms/category/<slugified>` landing page |
+   | category | – | one of `Multicap, Largecap, Midcap, Smallcap, Thematic, Quant, Hybrid, Debt` — each value gets a `/pms/category/<slugified>` landing page. Hand-entered only: the fetchers always leave it blank, and a blank keeps the document's existing category |
    | aumCr | – | AUM in ₹ crore |
    | minInvestmentL | – | minimum in ₹ lakh (SEBI floor is 50) |
    | inceptionDate | – | when the approach launched, as published by APMI. `YYYY-MM-DD`, `DD-MMM-YYYY` or `DD/MM/YYYY`. Renders as "Since …" and is what tells a reader whether a since-inception figure covers two years or twenty |

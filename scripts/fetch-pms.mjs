@@ -29,7 +29,7 @@
  *   --rows-at <path>   Dotted path to the row array, e.g. "$.d.Table1",
  *                      when the largest-array heuristic picks the wrong one.
  *   --map key=Label    Pin a column to an exact payload label. Repeatable.
- *                      Keys: strategyName, manager, category, aumCr,
+ *                      Keys: strategyName, manager, aumCr,
  *                      inceptionDate, m1, m3, m6, y1, y2, y3, y4, y5,
  *                      sinceInception.
  *   --aum-unit <u>     cr (default) | lakh | rupees — AUM is written in ₹
@@ -141,7 +141,7 @@ function mapRow(row, asOfDate, source) {
   const out = {
     strategyName: extractField(row, "strategyName", overrides),
     manager: extractField(row, "manager", overrides),
-    category: extractField(row, "category", overrides),
+    // No category from APMI data — see the note in fetch-apmi-pms.mjs.
     aumCr: toCrore(extractField(row, "aumCr", overrides)),
     inceptionDate: undefined, // set below, so an unreadable one can be counted
     asOfDate,
@@ -191,7 +191,7 @@ if (args.inspect) {
   console.log(`AUM unit      : ${args.aumUnit} (values divided by ${divisor} to reach ₹ crore)`);
 
   console.log(`\nColumn mapping:`);
-  for (const col of ["strategyName", "manager", "category", "aumCr", "inceptionDate"]) {
+  for (const col of ["strategyName", "manager", "aumCr", "inceptionDate"]) {
     const label = claim(col, null);
     console.log(`  ${col.padEnd(15)} ← ${label ?? "NOT FOUND — pin it with --map " + col + "=<Label>"}`);
   }
@@ -262,7 +262,7 @@ function printFillRates() {
     console.log(`  ${display.padEnd(3)} ${String(filled).padStart(6)}/${String(n).padEnd(6)} ${String(pct).padStart(3)}% populated${note}`);
     if (filled === 0) empty.push({ col, display, key });
   }
-  for (const col of ["category", "aumCr", "inceptionDate"]) {
+  for (const col of ["aumCr", "inceptionDate"]) {
     const filled = usable.filter((r) => r[col] !== undefined && r[col] !== "").length;
     console.log(`  ${col.padEnd(3)} ${String(filled).padStart(6)}/${String(n).padEnd(6)} ${String(Math.round((filled / n) * 100)).padStart(3)}% populated`);
   }
@@ -313,7 +313,6 @@ if (args.probe) {
     console.log(`\n  ${"─".repeat(62)}`);
     console.log(`  strategyName   ${r.strategyName}`);
     console.log(`  manager        ${r.manager}`);
-    console.log(`  category       ${r.category ?? "—"}`);
     console.log(`  aumCr          ${r.aumCr ?? "—"}`);
     console.log(`  inceptionDate  ${r.inceptionDate ?? "—"}`);
     console.log(`  asOfDate       ${r.asOfDate}`);
