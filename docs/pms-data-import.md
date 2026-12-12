@@ -120,7 +120,8 @@ header or a row whose cell count doesn't match the header stops the fetch.
 **Neither fetcher writes a category.** Categories are never inferred from APMI
 data. `fetch-apmi-pms.mjs` used to tag every row from APMI's Debt, Hybrid and
 Multi Asset tabs "Hybrid", which is how about 520 documents came to carry
-that value (Dec 2026: removed; existing values untouched). The `category`
+that value (Dec 2026: removed). The existing "Hybrid" values were reviewed
+and **kept by decision** (Dec 2026) — don't clear or re-derive them. The `category`
 column is now always blank in the fetched CSV; the importer keeps whatever
 category the document already has, and new strategies arrive uncategorised
 until someone curates them.
