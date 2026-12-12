@@ -147,6 +147,21 @@ const clip = (s, max) => slugify(s || "").slice(0, max).replace(/-+$/g, "");
  * that truncate to the same text still get distinct ids). Deterministic, so
  * re-running the same CSV twice creates the document once.
  */
+/**
+ * A document's list of earlier names after this import: `list` plus
+ * `previous` when the incoming row renames it. Exact-string comparison after
+ * trimming, so a casing or punctuation fix is recorded too — harmless, since
+ * an alias that slugifies to the live slug is never consulted. Never drops
+ * an entry (old links live for years), never stores the current name.
+ */
+export function withFormerName(list, previous, current) {
+  const cur = String(current ?? "").trim();
+  const out = (Array.isArray(list) ? list : []).map((s) => String(s).trim()).filter((s) => s && s !== cur);
+  const prev = String(previous ?? "").trim();
+  if (prev && prev !== cur && !out.includes(prev)) out.push(prev);
+  return [...new Set(out)];
+}
+
 export function newStrategyId(manager, strategyName) {
   const parts = [clip(manager, MANAGER_SLUG_BUDGET), clip(strategyName, STRATEGY_SLUG_BUDGET)].filter(Boolean);
   return `pmsStrategy-${[...parts, shortHash(`${manager}|${strategyName}`)].join("-")}`;

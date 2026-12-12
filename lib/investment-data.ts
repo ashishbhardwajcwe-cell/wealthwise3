@@ -68,6 +68,10 @@ export interface LivePmsStrategy {
   _id: string;
   strategyName: string;
   manager: string;
+  /** Earlier APMI names for this strategy — old URLs redirect (see findRenamedPmsStrategy). */
+  formerNames?: string[];
+  /** Earlier manager names — old manager-suffixed and /pms/amc URLs redirect. */
+  formerManagers?: string[];
   category?: string;
   aumCr?: number;
   minInvestmentL?: number;

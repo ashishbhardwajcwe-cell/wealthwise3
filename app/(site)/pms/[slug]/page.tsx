@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getLivePmsStrategies, getBenchmark } from "@/lib/investment-data";
 import {
-  cleanPmsStrategies, findPmsStrategyBySlug, pmsStrategySlug,
+  cleanPmsStrategies, findPmsStrategyBySlug, findRenamedPmsStrategy, pmsStrategySlug,
   pmsManagerSlug, pmsCategorySlug,
 } from "@/lib/pms";
 import { fmtAsOf } from "@/lib/format";
@@ -140,7 +140,18 @@ export default async function PmsStrategyPage({ params }: Props) {
     getBenchmark().then(toBenchmark),
   ]);
   const live = findPmsStrategyBySlug(clean, slug);
-  if (!live) notFound();
+  if (!live) {
+    // An APMI rename retires the old slug — send it on to the current page
+    // rather than a dead end. This route streams (loading.tsx), so the status
+    // line is already 200 by the time the page body runs: Next delivers the
+    // redirect as an instant <meta http-equiv="refresh" content="0;url=…">
+    // plus a client-side router redirect. Google treats an instant meta
+    // refresh as a permanent redirect. A true HTTP 308 would need middleware
+    // that looks up renames on every /pms request — not worth the latency.
+    const moved = findRenamedPmsStrategy(clean, slug);
+    if (moved) permanentRedirect(`/pms/${pmsStrategySlug(moved, clean)}`);
+    notFound();
+  }
 
   const s = toStrategy(live, clean);
   const asOn = fmtAsOf(live.asOfDate);

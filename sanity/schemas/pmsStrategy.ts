@@ -8,6 +8,24 @@ export const pmsStrategy = defineType({
     defineField({ name: "strategyName", title: "Strategy name", type: "string", validation: (r) => r.required() }),
     defineField({ name: "manager", title: "Manager / firm", type: "string", validation: (r) => r.required() }),
     defineField({
+      name: "formerNames",
+      title: "Former strategy names",
+      type: "array",
+      of: [{ type: "string" }],
+      readOnly: true,
+      description:
+        "Names APMI listed this strategy under before a rename. Written by scripts/import-pms.mjs when a pinned or renamed row keeps this document, so the old /pms/<slug> URL 301s to the current one. Don't edit by hand.",
+    }),
+    defineField({
+      name: "formerManagers",
+      title: "Former manager names",
+      type: "array",
+      of: [{ type: "string" }],
+      readOnly: true,
+      description:
+        "Manager names this strategy was listed under before a manager rename (e.g. Wealth Managers (India) → Scripbox, Nov 2026). Keeps old manager-suffixed strategy URLs and /pms/amc/<slug> pages redirecting. Written by the importer.",
+    }),
+    defineField({
       name: "logo",
       title: "Manager logo",
       type: "image",
