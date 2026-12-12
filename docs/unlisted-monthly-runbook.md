@@ -118,6 +118,13 @@ No `--force`. Documents that already carry a logo are skipped and reported as
 such; only companies new this month get one. Logos never create documents and
 never change a name.
 
+From a PDF, the dry run now lists exactly which companies a real run would give
+a logo to. On the Dec 2026 layout the crop is cut to the bordered logo cell, so
+the S.No column and table rules are excluded. A cell holding only the company's
+initials ("SD", "6C") is the partner's monogram placeholder and is skipped:
+the site draws its own monogram. Look at the listed crops in
+`unlisted-logos/` before the real run.
+
 ### 5. Confirm
 
 ```bash
